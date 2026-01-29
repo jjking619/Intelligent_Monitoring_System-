@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能监控系统 - 实时视频</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #3498db;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+        
+        .logo h1 {
+            color: #3498db;
+            font-size: 2.5rem;
+        }
+        
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 8px 15px;
+            border-radius: 20px;
+            margin-top: 10px;
+        }
+        
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #e74c3c;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-dot.connected {
+            background: #2ecc71;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 25px;
+        }
+        
+        .video-container {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .video-wrapper {
+            position: relative;
+            width: 100%;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            aspect-ratio: 4/3;
+        }
+        
+        #videoStream {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        
+        .video-overlay {
+            position: absolute;
+            bottom: 15px;
+            left: 15px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+        
+        .video-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+        }
+        
+        .stat-box {
+            text-align: center;
+            flex: 1;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #3498db;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+        
+        .controls-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .control-btn {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+        
+        .control-btn:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+        
+        .control-btn:active {
+            transform: translateY(0);
+        }
+        
+        .control-btn.recording {
+            background: #e74c3c;
+        }
+        
+        .control-btn.disabled {
+            background: #7f8c8d;
+            cursor: not-allowed;
+        }
+        
+        .alerts-panel {
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .panel-title {
+            font-size: 1.3rem;
+            color: #3498db;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #34495e;
+        }
+        
+        .alerts-list {
+            flex: 1;
+            overflow-y: auto;
+            max-height: 300px;
+        }
+        
+        .alert-item {
+            background: rgba(231, 76, 60, 0.2);
+            border-left: 4px solid #e74c3c;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 0 8px 8px 0;
+        }
+        
+        .alert-time {
+            font-size: 0.8rem;
+            color: #aaa;
+            margin-bottom: 5px;
+        }
+        
+        .alert-message {
+            font-size: 0.9rem;
+        }
+        
+        .system-info {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        
+        .info-label {
+            color: #aaa;
+        }
+        
+        .info-value {
+            color: #2ecc71;
+        }
+        
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 20px;
+            border-radius: 10px;
+            display: none;
+        }
+        
+        .connection-status.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        @media (max-width: 1024px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255, 255, 255, 0.1);
+            border-top-color: #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <h1>🔒 智能监控系统</h1>
+            </div>
+            <div class="status-indicator">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="connectionStatus">正在连接...</span>
+            </div>
+        </header>
+        
+        <div class="dashboard">
+            <div class="video-container">
+                <div class="video-wrapper">
+                    <img id="videoStream" src="" alt="实时视频流">
+                    <div class="loading" id="loadingIndicator">
+                        <div class="spinner"></div>
+                        <p>正在连接视频流...</p>
+                    </div>
+                    <div class="video-overlay">
+                        <span id="timestamp">--:--:--</span> | 
+                        <span id="frameInfo">FPS: 0.0</span>
+                    </div>
+                </div>
+                
+                <div class="video-stats">
+                    <div class="stat-box">
+                        <div class="stat-value" id="fpsCounter">0.0</div>
+                        <div class="stat-label">帧率 (FPS)</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="latencyCounter">0</div>
+                        <div class="stat-label">延迟 (ms)</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="frameCounter">0</div>
+                        <div class="stat-label">已接收帧数</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-value" id="qualityIndicator">--</div>
+                        <div class="stat-label">视频质量</div>
+                    </div>
+                </div>
+                
+                <div class="controls-panel">
+                    <button class="control-btn" id="btnRecord">开始录制</button>
+                    <button class="control-btn" id="btnSnapshot">截图保存</button>
+                    <button class="control-btn" id="btnQuality">高质量模式</button>
+                    <button class="control-btn" id="btnFullscreen">全屏显示</button>
+                </div>
+            </div>
+            
+            <div class="alerts-panel">
+                <div class="panel-title">⚠️ 报警记录</div>
+                <div class="alerts-list" id="alertsList">
+                    <div class="alert-item">
+                        <div class="alert-time" id="lastAlertTime">--:--:--</div>
+                        <div class="alert-message" id="lastAlertMessage">等待报警事件...</div>
+                    </div>
+                </div>
+                
+                <div class="system-info">
+                    <div class="panel-title">📊 系统信息</div>
+                    <div class="info-item">
+                        <span class="info-label">摄像头分辨率</span>
+                        <span class="info-value" id="resolutionInfo">640x480</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">目标帧率</span>
+                        <span class="info-value" id="targetFps">15 FPS</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">运行时间</span>
+                        <span class="info-value" id="uptimeInfo">00:00:00</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">客户端数量</span>
+                        <span class="info-value" id="clientCount">1</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="connection-status" id="connectionToast">
+        <span id="toastMessage">连接状态更新</span>
+    </div>
+    
+    <script>
+        class VideoStreamClient {
+            constructor() {
+                this.ws = null;
+                this.isConnected = false;
+                this.reconnectAttempts = 0;
+                this.maxReconnectAttempts = 10;
+                this.reconnectDelay = 3000;
+                
+                // 性能统计
+                this.frameCount = 0;
+                this.startTime = Date.now();
+                this.lastFrameTime = 0;
+                this.fps = 0;
+                this.latency = 0;
+                
+                // 视频流状态
+                this.isRecording = false;
+                this.recordedChunks = [];
+                this.mediaRecorder = null;
+                this.videoQuality = 'standard'; // 'standard' or 'high'
+                
+                // 报警记录
+                this.alerts = [];
+                this.maxAlerts = 20;
+                
+                this.init();
+            }
+            
+            init() {
+                // 获取DOM元素
+                this.videoElement = document.getElementById('videoStream');
+                this.statusDot = document.getElementById('statusDot');
+                this.connectionStatus = document.getElementById('connectionStatus');
+                this.loadingIndicator = document.getElementById('loadingIndicator');
+                this.fpsCounter = document.getElementById('fpsCounter');
+                this.latencyCounter = document.getElementById('latencyCounter');
+                this.frameCounter = document.getElementById('frameCounter');
+                this.timestampElement = document.getElementById('timestamp');
+                this.frameInfoElement = document.getElementById('frameInfo');
+                this.qualityIndicator = document.getElementById('qualityIndicator');
+                this.alertsList = document.getElementById('alertsList');
+                this.lastAlertTime = document.getElementById('lastAlertTime');
+                this.lastAlertMessage = document.getElementById('lastAlertMessage');
+                this.connectionToast = document.getElementById('connectionToast');
+                this.toastMessage = document.getElementById('toastMessage');
+                this.resolutionInfo = document.getElementById('resolutionInfo');
+                this.targetFps = document.getElementById('targetFps');
+                this.uptimeInfo = document.getElementById('uptimeInfo');
+                this.clientCount = document.getElementById('clientCount');
+                
+                // 初始化控制按钮
+                this.setupControls();
+                
+                // 连接WebSocket
+                this.connectWebSocket();
+                
+                // 启动性能监控
+                this.startPerformanceMonitoring();
+                
+                // 启动运行时间更新
+                this.updateUptime();
+            }
+            
+            connectWebSocket() {
+                // 从URL获取主机信息，如果没有则使用默认值
+                const host = window.location.hostname || 'localhost';
+                const wsUrl = `ws://${host}:9001`;
+                
+                console.log(`正在连接WebSocket: ${wsUrl}`);
+                this.updateConnectionStatus('正在连接...', 'connecting');
+                
+                this.ws = new WebSocket(wsUrl);
+                
+                this.ws.onopen = () => {
+                    console.log('WebSocket连接已建立');
+                    this.isConnected = true;
+                    this.reconnectAttempts = 0;
+                    this.updateConnectionStatus('已连接', 'connected');
+                    this.showToast('视频流连接成功');
+                    this.loadingIndicator.style.display = 'none';
+                };
+                
+                this.ws.onmessage = (event) => {
+                    const now = Date.now();
+                    
+                    // 如果是JSON消息（初始化信息）
+                    if (typeof event.data === 'string') {
+                        try {
+                            const data = JSON.parse(event.data);
+                            if (data.type === 'init') {
+                                this.handleInitData(data.config);
+                            }
+                        } catch (e) {
+                            console.log('接收初始化配置');
+                        }
+                        return;
+                    }
+                    
+                    // 如果是二进制数据（视频帧）
+                    if (event.data instanceof Blob) {
+                        // 计算延迟
+                        if (this.lastFrameTime > 0) {
+                            this.latency = now - this.lastFrameTime;
+                        }
+                        this.lastFrameTime = now;
+                        
+                        // 更新帧计数器
+                        this.frameCount++;
+                        
+                        // 创建URL对象并显示图像
+                        const blob = new Blob([event.data], { type: 'image/jpeg' });
+                        const url = URL.createObjectURL(blob);
+                        
+                        // 释放之前的URL对象
+                        if (this.videoElement.src) {
+                            URL.revokeObjectURL(this.videoElement.src);
+                        }
+                        
+                        this.videoElement.src = url;
+                        this.videoElement.onload = () => {
+                            URL.revokeObjectURL(url);
+                        };
+                        
+                        // 更新界面信息
+                        this.updateDisplayInfo(now);
+                        
+                        // 如果正在录制，添加帧到录制器
+                        if (this.isRecording && this.mediaRecorder && 
+                            this.mediaRecorder.state === 'recording') {
+                            this.recordedChunks.push(event.data);
+                        }
+                    }
+                };
+                
+                this.ws.onerror = (error) => {
+                    console.error('WebSocket错误:', error);
+                    this.updateConnectionStatus('连接错误', 'error');
+                    this.showToast('连接错误，尝试重连...');
+                };
+                
+                this.ws.onclose = () => {
+                    console.log('WebSocket连接已关闭');
+                    this.isConnected = false;
+                    this.updateConnectionStatus('已断开', 'disconnected');
+                    this.loadingIndicator.style.display = 'block';
+                    
+                    // 尝试重新连接
+                    this.attemptReconnect();
+                };
+            }
+            
+            handleInitData(config) {
+                console.log('收到初始化配置:', config);
+                this.resolutionInfo.textContent = `${config.width}x${config.height}`;
+                this.targetFps.textContent = `${config.fps} FPS`;
+                
+                // 根据配置调整显示
+                if (config.width && config.height) {
+                    const aspectRatio = config.width / config.height;
+                    this.videoElement.style.aspectRatio = aspectRatio;
+                }
+            }
+            
+            updateConnectionStatus(status, state) {
+                this.connectionStatus.textContent = status;
+                
+                // 更新状态指示器颜色
+                this.statusDot.className = 'status-dot';
+                if (state === 'connected') {
+                    this.statusDot.classList.add('connected');
+                } else if (state === 'error') {
+                    this.statusDot.style.background = '#e67e22';
+                } else if (state === 'connecting') {
+                    this.statusDot.style.background = '#f1c40f';
+                }
+            }
+            
+            updateDisplayInfo(timestamp) {
+                // 更新时间戳
+                const date = new Date(timestamp);
+                const timeStr = date.toLocaleTimeString();
+                this.timestampElement.textContent = timeStr;
+                
+                // 更新FPS显示
+                const elapsed = (timestamp - this.startTime) / 1000;
+                this.fps = elapsed > 0 ? this.frameCount / elapsed : 0;
+                this.fpsCounter.textContent = this.fps.toFixed(1);
+                this.frameInfoElement.textContent = `FPS: ${this.fps.toFixed(1)}`;
+                
+                // 更新帧计数器
+                this.frameCounter.textContent = this.frameCount;
+                
+                // 更新延迟显示
+                this.latencyCounter.textContent = this.latency;
+                
+                // 更新质量指示器
+                if (this.latency < 100) {
+                    this.qualityIndicator.textContent = '优秀';
+                    this.qualityIndicator.style.color = '#2ecc71';
+                } else if (this.latency < 300) {
+                    this.qualityIndicator.textContent = '良好';
+                    this.qualityIndicator.style.color = '#f1c40f';
+                } else {
+                    this.qualityIndicator.textContent = '一般';
+                    this.qualityIndicator.style.color = '#e74c3c';
+                }
+            }
+            
+            updateUptime() {
+                setInterval(() => {
+                    const elapsed = Date.now() - this.startTime;
+                    const hours = Math.floor(elapsed / 3600000);
+                    const minutes = Math.floor((elapsed % 3600000) / 60000);
+                    const seconds = Math.floor((elapsed % 60000) / 1000);
+                    
+                    this.uptimeInfo.textContent = 
+                        `${hours.toString().padStart(2, '0')}:` +
+                        `${minutes.toString().padStart(2, '0')}:` +
+                        `${seconds.toString().padStart(2, '0')}`;
+                }, 1000);
+            }
+            
+            startPerformanceMonitoring() {
+                setInterval(() => {
+                    if (this.isConnected && this.frameCount > 0) {
+                        // 这里可以添加更多性能监控逻辑
+                        console.log(`性能统计: FPS=${this.fps.toFixed(1)}, 延迟=${this.latency}ms`);
+                    }
+                }, 5000);
+            }
+            
+            attemptReconnect() {
+                if (this.reconnectAttempts < this.maxReconnectAttempts) {
+                    this.reconnectAttempts++;
+                    console.log(`尝试重新连接 (${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
+                    
+                    setTimeout(() => {
+                        this.connectWebSocket();
+                    }, this.reconnectDelay);
+                } else {
+                    console.error('达到最大重连次数，停止重连');
+                    this.showToast('无法连接到视频流，请检查服务器状态');
+                }
+            }
+            
+            setupControls() {
+                // 录制按钮
+                document.getElementById('btnRecord').addEventListener('click', () => {
+                    this.toggleRecording();
+                });
+                
+                // 截图按钮
+                document.getElementById('btnSnapshot').addEventListener('click', () => {
+                    this.takeSnapshot();
+                });
+                
+                // 质量切换按钮
+                document.getElementById('btnQuality').addEventListener('click', () => {
+                    this.toggleQuality();
+                });
+                
+                // 全屏按钮
+                document.getElementById('btnFullscreen').addEventListener('click', () => {
+                    this.toggleFullscreen();
+                });
+            }
+            
+            toggleRecording() {
+                if (!this.isConnected) {
+                    this.showToast('请先连接视频流');
+                    return;
+                }
+                
+                const btn = document.getElementById('btnRecord');
+                
+                if (!this.isRecording) {
+                    // 开始录制
+                    this.isRecording = true;
+                    this.recordedChunks = [];
+                    btn.textContent = '停止录制';
+                    btn.classList.add('recording');
+                    this.showToast('开始录制视频...');
+                    
+                    // 创建媒体记录器（模拟）
+                    this.mediaRecorder = {
+                        state: 'recording'
+                    };
+                } else {
+                    // 停止录制
+                    this.isRecording = false;
+                    btn.textContent = '开始录制';
+                    btn.classList.remove('recording');
+                    this.showToast('录制已停止');
+                    
+                    // 保存录制的视频
+                    this.saveRecording();
+                }
+            }
+            
+            saveRecording() {
+                if (this.recordedChunks.length === 0) {
+                    this.showToast('没有录制到任何内容');
+                    return;
+                }
+                
+                // 在实际应用中，这里会将recordedChunks合并成视频文件
+                // 由于我们接收的是JPEG帧，需要转换为视频格式
+                
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+                const filename = `recording-${timestamp}.mp4`;
+                
+                // 模拟保存操作
+                console.log(`保存录制视频: ${filename}, 帧数: ${this.recordedChunks.length}`);
+                this.showToast(`视频已保存: ${filename}`);
+                
+                // 在实际应用中，这里需要实现视频编码和保存
+                // 可以使用MediaRecorder API或ffmpeg.js
+            }
+            
+            takeSnapshot() {
+                if (!this.isConnected || !this.videoElement.src) {
+                    this.showToast('没有可用的视频帧');
+                    return;
+                }
+                
+                // 创建Canvas来捕获当前帧
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                canvas.width = this.videoElement.videoWidth || 640;
+                canvas.height = this.videoElement.videoHeight || 480;
+                
+                // 绘制当前帧
+                ctx.drawImage(this.videoElement, 0, 0, canvas.width, canvas.height);
+                
+                // 转换为DataURL并下载
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+                const filename = `snapshot-${timestamp}.jpg`;
+                
+                canvas.toBlob((blob) => {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    
+                    this.showToast(`截图已保存: ${filename}`);
+                }, 'image/jpeg', 0.9);
+            }
+            
+            toggleQuality() {
+                const btn = document.getElementById('btnQuality');
+                
+                if (this.videoQuality === 'standard') {
+                    this.videoQuality = 'high';
+                    btn.textContent = '标准模式';
+                    btn.style.background = '#9b59b6';
+                    this.showToast('切换到高质量模式');
+                    
+                    // 在实际应用中，这里应该向服务器发送质量切换请求
+                    if (this.ws && this.isConnected) {
+                        this.ws.send(JSON.stringify({
+                            type: 'quality',
+                            value: 'high'
+                        }));
+                    }
+                } else {
+                    this.videoQuality = 'standard';
+                    btn.textContent = '高质量模式';
+                    btn.style.background = '#3498db';
+                    this.showToast('切换到标准模式');
+                    
+                    // 在实际应用中，这里应该向服务器发送质量切换请求
+                    if (this.ws && this.isConnected) {
+                        this.ws.send(JSON.stringify({
+                            type: 'quality',
+                            value: 'standard'
+                        }));
+                    }
+                }
+            }
+            
+            toggleFullscreen() {
+                const videoWrapper = document.querySelector('.video-wrapper');
+                
+                if (!document.fullscreenElement) {
+                    if (videoWrapper.requestFullscreen) {
+                        videoWrapper.requestFullscreen();
+                    } else if (videoWrapper.webkitRequestFullscreen) {
+                        videoWrapper.webkitRequestFullscreen();
+                    } else if (videoWrapper.msRequestFullscreen) {
+                        videoWrapper.msRequestFullscreen();
+                    }
+                } else {
+                    if (document.exitFullscreen) {
+                        document.exitFullscreen();
+                    } else if (document.webkitExitFullscreen) {
+                        document.webkitExitFullscreen();
+                    } else if (document.msExitFullscreen) {
+                        document.msExitFullscreen();
+                    }
+                }
+            }
+            
+            addAlert(message, area = 0) {
+                const timestamp = new Date().toLocaleTimeString();
+                const alert = {
+                    time: timestamp,
+                    message: message,
+                    area: area
+                };
+                
+                this.alerts.unshift(alert);
+                
+                // 保持最大报警数量
+                if (this.alerts.length > this.maxAlerts) {
+                    this.alerts.pop();
+                }
+                
+                // 更新界面
+                this.updateAlertsDisplay();
+                
+                // 更新最新报警
+                this.lastAlertTime.textContent = timestamp;
+                this.lastAlertMessage.textContent = message;
+            }
+            
+            updateAlertsDisplay() {
+                // 清空现有报警
+                this.alertsList.innerHTML = '';
+                
+                // 添加所有报警
+                this.alerts.forEach(alert => {
+                    const alertItem = document.createElement('div');
+                    alertItem.className = 'alert-item';
+                    alertItem.innerHTML = `
+                        <div class="alert-time">${alert.time}</div>
+                        <div class="alert-message">${alert.message}</div>
+                        ${alert.area > 0 ? `<div class="alert-area">运动区域: ${alert.area}</div>` : ''}
+                    `;
+                    this.alertsList.appendChild(alertItem);
+                });
+            }
+            
+            showToast(message) {
+                this.toastMessage.textContent = message;
+                this.connectionToast.classList.add('show');
+                
+                setTimeout(() => {
+                    this.connectionToast.classList.remove('show');
+                }, 3000);
+            }
+            
+            sendCommand(command, data = {}) {
+                if (this.ws && this.isConnected) {
+                    const payload = {
+                        type: 'command',
+                        command: command,
+                        ...data
+                    };
+                    this.ws.send(JSON.stringify(payload));
+                    return true;
+                }
+                return false;
+            }
+        }
+        
+        // 页面加载完成后初始化
+        window.addEventListener('DOMContentLoaded', () => {
+            const client = new VideoStreamClient();
+            
+            // 将客户端实例暴露给全局，方便调试
+            window.videoClient = client;
+            
+            // 监听键盘快捷键
+            document.addEventListener('keydown', (e) => {
+                // 空格键：暂停/播放
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    const video = document.getElementById('videoStream');
+                    // 对于静态图像，我们无法真正暂停，但可以模拟
+                }
+                
+                // S键：截图
+                if (e.code === 'KeyS' && !e.ctrlKey) {
+                    e.preventDefault();
+                    client.takeSnapshot();
+                }
+                
+                // R键：开始/停止录制
+                if (e.code === 'KeyR' && !e.ctrlKey) {
+                    e.preventDefault();
+                    client.toggleRecording();
+                }
+                
+                // F键：全屏
+                if (e.code === 'KeyF' && !e.ctrlKey) {
+                    e.preventDefault();
+                    client.toggleFullscreen();
+                }
+            });
+            
+            // 添加全屏变化监听
+            document.addEventListener('fullscreenchange', () => {
+                const btn = document.getElementById('btnFullscreen');
+                if (document.fullscreenElement) {
+                    btn.textContent = '退出全屏';
+                } else {
+                    btn.textContent = '全屏显示';
+                }
+            });
+            
+            // 模拟报警数据（在实际应用中，这些数据应该从MQTT或WebSocket接收）
+            // 这里只是为了演示界面
+            setTimeout(() => {
+                if (client.isConnected) {
+                    client.addAlert('检测到运动物体', 2345);
+                    client.addAlert('门前有人停留', 1567);
+                }
+            }, 5000);
+            
+            // 模拟更新客户端数量
+            setInterval(() => {
+                if (client.isConnected) {
+                    const randomClients = Math.floor(Math.random() * 3) + 1;
+                    client.clientCount.textContent = randomClients;
+                }
+            }, 10000);
+        });
+    </script>
+</body>
+</html>
