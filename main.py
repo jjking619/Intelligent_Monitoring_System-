@@ -330,7 +330,15 @@ class WebSocketServer:
     async def ws_handler(self, websocket, path):
         """WebSocket连接处理器"""
         client_id = id(websocket)
-        
+        # 发送欢迎信息
+        await websocket.send(json.dumps({
+            'type': 'init',
+            'config': {
+                'width': config.FRAME_WIDTH,
+                'height': config.FRAME_HEIGHT,
+                'fps': config.TARGET_FPS
+            }
+        }))
         with self.client_lock:
             self.frame_manager.clients.add(client_id)
             self.clients[client_id] = {
